@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── votes collection ──
+    match /votes/{voteId} {
+
+      // Allow authenticated users to READ their own vote document
+      allow read: if request.auth != null
+                  && resource.data.voterEmail == request.auth.token.email;
+
+      // Allow authenticated users to CREATE a vote ONLY IF:
+      // 1. They are writing their own email
+      // 2. Required fields are present
+      // (duplicate prevention handled client-side + server query)
+      allow create: if request.auth != null
+                    && request.resource.data.voterEmail == request.auth.token.email
+                    && request.resource.data.keys().hasAll(['voterEmail',
+                    'voterName',
+                    'candidateName', 'timestamp'])
+                    && request.resource.data.candidateName in [
+                         'Ibukunoluwapo Aluko',
+                         'Charles Akparawa',
+                         'Emem Udoekpo'
+                       ];
+
+      // No updates or deletes
+      allow update, delete: if false;
+    }
+
+    // ── RESULTS: allow any authenticated user to LIST/read all votes
+    //    (needed for results page aggregation)
+    match /votes/{voteId} {
+      allow list: if request.auth != null;
+    }
+
+    // Block all other collections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
